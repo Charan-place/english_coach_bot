@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import gsap from "gsap";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
+import AuroraBackground from "@/components/AuroraBackground";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -10,6 +13,17 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const cardRef = useRef(null);
+
+  useEffect(() => {
+    if (!cardRef.current) return;
+    const els = cardRef.current.querySelectorAll(".gsap-in");
+    gsap.fromTo(
+      els,
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.55, ease: "power3.out", stagger: 0.07 }
+    );
+  }, []);
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -37,13 +51,14 @@ export default function LoginPage() {
 
   return (
     <div className="auth-page">
-      <div className="auth-card">
-        <h1>Welcome back</h1>
-        <p className="subtitle">Log in to keep practicing your spoken English.</p>
+      <AuroraBackground />
+      <div className="auth-card" ref={cardRef}>
+        <h1 className="gsap-in">Welcome back</h1>
+        <p className="subtitle gsap-in">Log in to keep practicing your spoken English.</p>
 
-        {error && <div className="auth-error">{error}</div>}
+        {error && <div className="auth-error gsap-in">{error}</div>}
 
-        <form onSubmit={onSubmit}>
+        <form onSubmit={onSubmit} className="gsap-in">
           <div className="field">
             <label htmlFor="email">Email</label>
             <input
@@ -71,7 +86,11 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="auth-switch">
+        <div className="gsap-in">
+          <GoogleSignInButton />
+        </div>
+
+        <div className="auth-switch gsap-in">
           No account yet? <Link href="/register">Create one</Link>
         </div>
       </div>

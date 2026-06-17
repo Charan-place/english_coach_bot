@@ -7,16 +7,16 @@ export async function GET(req) {
   if (!user) return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
-  const day = searchParams.get("day");
+  const sessionId = searchParams.get("sessionId");
 
   const messagesCol = await getCollection("messages");
-  if (!messagesCol) return NextResponse.json({ todayUsd: 0, totalUsd: 0 });
+  if (!messagesCol) return NextResponse.json({ sessionUsd: 0, totalUsd: 0 });
 
-  const [todayAgg, totalAgg] = await Promise.all([
-    day
+  const [sessionAgg, totalAgg] = await Promise.all([
+    sessionId
       ? messagesCol
           .aggregate([
-            { $match: { userId: user.userId, day } },
+            { $match: { userId: user.userId, sessionId } },
             { $group: { _id: null, total: { $sum: "$costUsd" } } },
           ])
           .toArray()
@@ -30,7 +30,7 @@ export async function GET(req) {
   ]);
 
   return NextResponse.json({
-    todayUsd: todayAgg[0]?.total || 0,
+    sessionUsd: sessionAgg[0]?.total || 0,
     totalUsd: totalAgg[0]?.total || 0,
   });
 }

@@ -7,14 +7,14 @@ export async function GET(req) {
   if (!user) return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
-  const day = searchParams.get("day");
-  if (!day) return NextResponse.json({ error: "day is required, e.g. ?day=2026-06-17" }, { status: 400 });
+  const sessionId = searchParams.get("sessionId");
+  if (!sessionId) return NextResponse.json({ messages: [] });
 
   const messagesCol = await getCollection("messages");
   if (!messagesCol) return NextResponse.json({ messages: [] });
 
   const docs = await messagesCol
-    .find({ userId: user.userId, day })
+    .find({ userId: user.userId, sessionId })
     .sort({ createdAt: 1 })
     .toArray();
 

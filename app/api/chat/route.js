@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
 import { getUserFromRequest } from "@/lib/auth";
 import { getCollection } from "@/lib/db";
 import { SYSTEM_PROMPT } from "@/lib/systemPrompt";
 import { streamChatCompletion, getModelById, estimateCostUsd } from "@/lib/openrouter";
 
-function todayLocal() {
-  return new Date().toISOString().slice(0, 10);
+function truncateTitle(text, max = 60) {
+  const oneLine = String(text || "").replace(/\s+/g, " ").trim();
+  if (!oneLine) return "New chat";
+  return oneLine.length > max ? oneLine.slice(0, max - 1).trimEnd() + "…" : oneLine;
 }
 
 export async function POST(req) {
@@ -15,23 +18,48 @@ export async function POST(req) {
   const body = await req.json().catch(() => null);
   const message = String(body?.message || "").trim();
   const model = String(body?.model || process.env.OPENROUTER_DEFAULT_MODEL || "").trim();
-  const day = String(body?.day || "").trim() || todayLocal();
+  let sessionId = String(body?.sessionId || "").trim();
 
   if (!message) return NextResponse.json({ error: "Message is required." }, { status: 400 });
   if (!model) return NextResponse.json({ error: "No model selected." }, { status: 400 });
 
   const messagesCol = await getCollection("messages");
-  if (!messagesCol) {
+  const sessionsCol = await getCollection("sessions");
+  if (!messagesCol || !sessionsCol) {
     return NextResponse.json(
       { error: "Database isn't configured yet. Set MONGODB_URI in .env and restart the server." },
       { status: 503 }
     );
   }
 
-  // Bounded context window: recent turns from *today* only, so prompts (and
-  // cost) don't grow without limit across a long-running session.
+  // Validate an existing session belongs to this user; otherwise create one
+  // lazily on the first message — mirrors ChatGPT's "new chat" behavior
+  // where nothing is persisted until you actually send something.
+  let sessionObjectId = null;
+  if (sessionId) {
+    try {
+      sessionObjectId = new ObjectId(sessionId);
+    } catch {
+      return NextResponse.json({ error: "Invalid session id." }, { status: 400 });
+    }
+    const existing = await sessionsCol.findOne({ _id: sessionObjectId, userId: user.userId });
+    if (!existing) return NextResponse.json({ error: "Session not found." }, { status: 404 });
+  } else {
+    const now = new Date();
+    const result = await sessionsCol.insertOne({
+      userId: user.userId,
+      title: truncateTitle(message),
+      createdAt: now,
+      updatedAt: now,
+    });
+    sessionObjectId = result.insertedId;
+    sessionId = sessionObjectId.toString();
+  }
+
+  // Bounded context window: recent turns from this session only, so prompts
+  // (and cost) don't grow without limit across a long-running conversation.
   const history = await messagesCol
-    .find({ userId: user.userId, day })
+    .find({ userId: user.userId, sessionId })
     .sort({ createdAt: 1 })
     .limit(60)
     .toArray();
@@ -47,7 +75,7 @@ export async function POST(req) {
     role: "user",
     content: message,
     model,
-    day,
+    sessionId,
     tokensIn: null,
     tokensOut: null,
     costUsd: 0,
@@ -123,12 +151,14 @@ export async function POST(req) {
           role: "assistant",
           content: assistantText || "(no response)",
           model,
-          day,
+          sessionId,
           tokensIn,
           tokensOut,
           costUsd,
           createdAt: new Date(),
         });
+
+        await sessionsCol.updateOne({ _id: sessionObjectId }, { $set: { updatedAt: new Date() } });
       } catch (e) {
         console.error("[chat] failed to save assistant message:", e.message);
       }
@@ -141,6 +171,7 @@ export async function POST(req) {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
       "Cache-Control": "no-cache",
+      "X-Session-Id": sessionId,
     },
   });
 }

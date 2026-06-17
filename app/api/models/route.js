@@ -8,7 +8,9 @@ export async function GET(req) {
 
   try {
     const models = await getModels();
-    return NextResponse.json({ models, default: process.env.OPENROUTER_DEFAULT_MODEL || null });
+    const envDefault = process.env.OPENROUTER_DEFAULT_MODEL || "";
+    const fallback = models.some((m) => m.id === envDefault) ? envDefault : models[0]?.id || null;
+    return NextResponse.json({ models, default: fallback });
   } catch (e) {
     return NextResponse.json(
       { error: "Couldn't load models from OpenRouter. Check OPENROUTER_API_KEY in .env. " + e.message },
