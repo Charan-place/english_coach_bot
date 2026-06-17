@@ -1,0 +1,26 @@
+{
+  "name": "english-speaking-coach",
+  "version": "1.0.0",
+  "description": "ChatGPT-style English speaking/fluency coach. Chat with any OpenRouter model, get live corrections and tips, and email yourself a daily recap cheat-sheet. Educational tool, not a certified language assessment.",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "^14.2.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "mongodb": "^7.3.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.9.14",
+    "dotenv": "^16.4.5"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
